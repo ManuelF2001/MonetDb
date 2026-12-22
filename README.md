@@ -7,7 +7,7 @@ Material de trabalho da dissertação, partilhado entre os dois PCs.
 - **Estado da tese:** [`docs/estado-da-tese.md`](docs/estado-da-tese.md)
 
 ## No outro PC
-1. `git clone` deste repositório (no Windows, dentro do Ubuntu/WSL).
+1. No Ubuntu/WSL: `git clone https://github.com/ManuelF2001/MonetDb ~/MonetDb`.
 2. Abrir a pasta no Claude Code e dizer: *"Lê o CLAUDE.md e instala o MonetDB."*
 
 ## Manter sincronizado
