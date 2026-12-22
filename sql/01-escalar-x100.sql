@@ -1,0 +1,10 @@
+create schema tx100; set schema tx100;
+create table orders (like sys.orders); create table lineitem (like sys.lineitem);
+insert into orders select o_orderkey + s.value*60000, o_custkey, o_orderstatus,o_totalprice,o_orderdate,o_orderpriority,o_clerk,o_shippriority,o_comment from sys.generate_series(0,100) s, sys.orders;
+insert into lineitem select l_orderkey + s.value*60000, l_partkey,l_suppkey,l_linenumber,l_quantity,l_extendedprice,l_discount,l_tax,l_returnflag,l_linestatus,l_shipdate,l_commitdate,l_receiptdate,l_shipinstruct,l_shipmode,l_comment from sys.generate_series(0,100) s, sys.lineitem;
+select max(o_orderkey) from sys.orders; select count(*), count(distinct o_orderkey) from orders; select count(*) from lineitem;
+create schema tx100fk; set schema tx100fk;
+create table orders as select * from tx100.orders; create table lineitem as select * from tx100.lineitem;
+alter table orders add primary key (o_orderkey);
+alter table lineitem add constraint lineitem_l_orderkey_fkey foreign key (l_orderkey) references orders;
+analyze tx100; analyze tx100fk;
