@@ -2,7 +2,7 @@
 # Compila o MonetDB (ramo default, commit fixo) em Ubuntu ou WSL2. Correr como utilizador normal.
 set -euo pipefail
 COMMIT="${MONETDB_COMMIT:-5811859995fee1efecf9c6fcdcc1958a6e8ceee2}"
-BASE="${MONETDB_BASE:-$HOME/monetdb}"
+BASE="${MONETDB_BASE:-$HOME/tese-monetdb}"
 if [ "$(id -u)" = 0 ]; then echo "Corre como utilizador normal: o mserver5 recusa-se a correr como root." >&2; exit 1; fi
 sudo apt-get update
 sudo apt-get install -y git build-essential cmake bison pkg-config python3 libpcre2-dev libreadline-dev \

@@ -4,12 +4,12 @@ Repositório da tese do Manuel Fernandes sobre hash join no MonetDB. Responde em
 
 ## Começar
 0. No PC **manuel2001**, faz primeiro `docs/primeira-vez-manuel2001.md`: o material original ainda não está aqui.
-1. Lê `docs/estado-da-tese.md` e `docs/metodo-explain.md`.
+1. Lê `docs/contexto-tese.md` (a tese, para quem chega de novo), `docs/verificacao-q12.md` (o que no PDF da q12 está confirmado e o que está errado), `docs/estado-da-tese.md` e `docs/metodo-explain.md`.
 2. Se o MonetDB não estiver instalado, segue `docs/instalar-monetdb.md`. Pergunta antes de instalar o WSL ou usar `sudo`.
 3. Confirma com `scripts/arrancar.sh` e `scripts/explicar.sh q12`.
 
 ## Como trabalhar
-- Exemplos vêm dos `qN.test` do TPC-H no código do MonetDB (`~/monetdb/src/sql/benchmarks/tpch/Tests`).
+- Exemplos vêm dos `qN.test` do TPC-H no código do MonetDB (`sql/benchmarks/tpch/Tests`; `~/tese-monetdb/src/` se foi instalado pelos scripts, `~/monetdb/` no manuel2001).
 - Mostra sempre `EXPLAIN PHYSICAL` sem e com `sys.pipeline`, e explica as instruções.
 - Confirma o que cada instrução faz no código C e cita o ficheiro. Se não confirmaste, di-lo.
 - Separa o que foi medido do que é hipótese. Regista versão, núcleos, threads e se foi a quente ou a frio.

@@ -1,4 +1,6 @@
-# Instalar o MonetDB no PC novo
+# Instalar o MonetDB no PC novo (B65)
+
+No manuel2001 já está compilado: ver o ponto 5 de `primeira-vez-manuel2001.md`. Estes scripts instalam em `~/tese-monetdb`.
 
 O motor de pipelines (`sys.pipeline`) **não existe na versão estável** testada (Dec2025, 11.55). Só está no ramo `default`, por isso é preciso compilar. O instalador normal do Windows não serve para esta parte.
 
