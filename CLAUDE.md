@@ -19,6 +19,7 @@ Repositório da tese do Manuel Fernandes sobre hash join no MonetDB. Responde em
 ## Git
 - Commits **só em nome do Manuel**, sem linha de co-autor do Claude.
 - `git pull` antes de começar; no fim, commit e push, para os dois PCs ficarem iguais.
+- O repositório está público por agora: não enviar papers, documentos assinados nem notas de reuniões (`material/privado/` é ignorado pelo git).
 - Não guardar aqui a base de dados, binários nem palavras-passe.
 - Atualiza `docs/estado-da-tese.md` quando algo ficar feito ou decidido.
 

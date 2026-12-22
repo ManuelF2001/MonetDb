@@ -1,6 +1,6 @@
 # Resultados da q12 (22 dez 2026)
 
-MonetDB 58.0.0, ramo `default`, commit `5811859`; 4 threads, 2 núcleos Xeon a 2,1 GHz.
+Medido num servidor na nuvem, não nos PCs do Manuel. MonetDB 58.0.0, ramo `default`, commit `5811859`; 4 threads, 2 núcleos Xeon a 2,1 GHz.
 `*.explain.txt` é a saída de `EXPLAIN PHYSICAL`; `*.trace.txt` traz os resultados da query e `sys.tracelog()`.
 
 | Dados | Clássico (ms) | Pipeline (ms) | Join clássico |
