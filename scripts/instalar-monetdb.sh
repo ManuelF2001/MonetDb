@@ -9,9 +9,10 @@ sudo apt-get install -y git build-essential cmake bison pkg-config python3 libpc
   libssl-dev liblz4-dev liblzma-dev zlib1g-dev libxxhash-dev
 mkdir -p "$BASE/src" && cd "$BASE/src"
 [ -d .git ] || { git init -q; git remote add origin https://github.com/MonetDB/MonetDB.git; }
-git fetch --depth 1 origin "$COMMIT" && git checkout -q FETCH_HEAD
+git fetch --depth 1 origin "$COMMIT"
+git checkout -q FETCH_HEAD
 cmake -S . -B "$BASE/build" -DCMAKE_INSTALL_PREFIX="$BASE/install" -DCMAKE_BUILD_TYPE=Release \
   -DASSERT=OFF -DSTRICT=OFF -DTESTING=OFF -DPY3INTEGRATION=OFF -DRINTEGRATION=OFF
 cmake --build "$BASE/build" -j"$(nproc)" --target install
-"$BASE/install/bin/mserver5" --version | head -1
+"$BASE/install/bin/mserver5" --version | sed -n 1p
 echo "Pronto. A seguir: scripts/arrancar.sh"
