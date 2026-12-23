@@ -20,6 +20,7 @@
 ## A seguir (sugestões)
 - [ ] Repetir com outras queries de join: q3 (três tabelas), q14, q5.
 - [ ] Gerar TPC-H SF1 ou SF10 verdadeiro com `dbgen` e medir numa máquina com mais núcleos.
+- [x] Folha curta de comandos (`docs/comandos-q12.md`), testada na nuvem com os commits dos dois PCs.
 - [x] Ler `oahash.build` e `_OAHASHprobe1` em `pp_hash.c` (resumo em `docs/verificacao-q12.md`).
 - [ ] Repetir o ensaio do tamanho da tabela no manuel2001 (L2 de 512 KB, L3 de 16 MB).
 - [ ] Ver os ramos `pp_hashjoin` e `ppbench` do MonetDB.
