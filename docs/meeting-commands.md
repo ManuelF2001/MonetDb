@@ -48,7 +48,7 @@ explain physical select * from q12;
 \|
 ```
 
-The join is now split into `fhash.build` and `fhash.probe`, each inside a `language.pipelines` block that the workers run in parallel.
+The join is now split in two: `fhash.build` reads `orders`, then `fhash.probe` reads the filtered `lineitem` rows. Each one sits inside a `language.pipelines` block, where workers take slices of up to 100,000 rows. These tables are small, so each has only one slice.
 
 There is no hashing by value here. The foreign key already gives the position of the matching order, so `fhash` is just an array lookup.
 
@@ -75,14 +75,17 @@ explain physical select * from q12;
 \|
 ```
 
-Without the foreign key, the pipeline engine needs a real hash join:
+Without the foreign key, the pipeline engine needs a real hash join. The sides also swap: it builds on the filtered `lineitem` and probes with `orders`.
 
 | Step | What happens |
 |---|---|
-| `oahash.new` | creates one hash table shared by all workers |
-| `oahash.build` | inserts the filtered `lineitem` keys |
-| `oahash.frequency` | counts repeated keys |
+| `oahash.new` (two for the join) | creates two tables shared by all workers: one for the keys, one for repeated keys |
+| `oahash.build` (first) | inserts each distinct `l_orderkey` once |
+| `oahash.frequency` | counts how many times each key appears |
+| `oahash.build` (second) | stores every row of a key, because one order can have several lines |
 | `oahash.probe` | looks up every key from `orders` |
-| `oahash.expand`, `oahash.explode` | write one row per match |
+| `oahash.expand`, `oahash.explode` | write one row per match, using the counts and the second table |
 
-The size of the table is fixed in the plan from an estimate: 406,202 rows. Only 30,700 rows actually pass the filter. This is where my thesis comes in: choosing the join strategy at run time, using the real size.
+The `oahash.new` with size 5 belongs to the `GROUP BY`, not to the join.
+
+The initial size of both tables is set in the plan from an estimate: 406,202 rows. Only 30,700 rows actually pass the filter. The tables can grow, but they never shrink. This is where my thesis comes in: choosing the join strategy at run time, using the real size.
