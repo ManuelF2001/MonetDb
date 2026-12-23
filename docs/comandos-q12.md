@@ -1,4 +1,4 @@
-# q12 na interface do MonetDB: folha curta
+# TPC-H na interface do MonetDB: folha curta
 
 Substitui os passos 1 a 9 do PDF "Comandos do MonetDB, sem scripts". Serve para o manuel2001 e para o B65.
 
@@ -11,21 +11,44 @@ git clone https://github.com/ManuelF2001/MonetDb ~/MonetDb
 bash ~/MonetDb/scripts/preparar-q12.sh
 ```
 
-Cria a base `q12`, com os dados do teste e as tabelas ×100, e guarda a query com o nome `q12`. Ocupa cerca de 2,3 GB. No fim tem de mostrar MAIL 64/86 e SHIP 61/96.
+Cria a base `tpch`, com os dados do teste, as tabelas ×100 e as 22 queries do TPC-H guardadas com os nomes `q1` a `q22`. Ocupa cerca de 2,3 GB. No fim tem de mostrar MAIL 64/86 e SHIP 61/96.
 
 ## 2. Sempre que quiseres abrir
 
 ```bash
 source ~/usar-dev.sh
 monetdbd start ~/farms/teste
-mclient -d q12
+mclient -d tpch
 ```
 
 Aparece `sql>`. Se disser que o `monetdbd` já está a correr, está tudo bem.
 
 Para acabar: `\q`, e depois `monetdbd stop ~/farms/teste`.
 
-## 3. Na reunião, por esta ordem
+## 3. Que queries posso correr?
+
+**Qualquer uma.** `tpch` é só o nome da base de dados: podes escrever o SQL que quiseres. As 22 do TPC-H já estão guardadas:
+
+```sql
+select * from q5;
+explain physical select * from q5;
+```
+
+Cinco delas precisam do limite no fim, porque o MonetDB não o deixa guardar:
+
+```sql
+select * from q2 limit 100;
+select * from q3 limit 10;
+select * from q10 limit 20;
+select * from q18 limit 100;
+select * from q21 limit 100;
+```
+
+Nas tabelas ×100 (`set schema tx100sh;`) só existe a `q12`.
+
+No manuel2001 há mais bases: `mclient -p 50001 -d SF-1` (TPC-H maior) e `-d tpcds`. Antes, `monetdbd start ~/farms/tpc`. Nessas não há queries guardadas.
+
+## 4. Na reunião, por esta ordem (q12)
 
 Tudo dentro do `sql>`.
 
@@ -70,7 +93,7 @@ set schema sys;
 
 Enquanto o `\|grep` está ligado, os resultados normais ficam escondidos. O `\|` sozinho desliga-o.
 
-## 4. Comandos úteis: ver coisas dentro da interface
+## 5. Comandos úteis: ver coisas dentro da interface
 
 | Comando | O que mostra |
 |---|---|
@@ -92,7 +115,7 @@ where name in ('revision', 'gdk_nr_threads');
 select value from sys.var() where name = 'pipeline';
 ```
 
-## 5. Comandos úteis: perceber a query
+## 6. Comandos úteis: perceber a query
 
 **Os vários planos**
 
@@ -163,7 +186,7 @@ set schema sys;
 
 Ignora a primeira de cada par e olha para o `run`. Uma repetição serve para mostrar, não para concluir.
 
-## 6. Se algo falhar
+## 7. Se algo falhar
 
 | Aparece | Fazer |
 |---|---|

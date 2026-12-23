@@ -5,7 +5,7 @@ Material de trabalho da dissertação, partilhado entre os dois PCs.
 - **Relatório:** [`relatorios/q12-join-explicado.pdf`](relatorios/q12-join-explicado.pdf)
 - **Verificação do relatório (ler antes de o citar):** [`docs/verificacao-q12.md`](docs/verificacao-q12.md)
 - **A tese explicada:** [`docs/contexto-tese.md`](docs/contexto-tese.md)
-- **Comandos para mostrar a q12 na interface:** [`docs/comandos-q12.md`](docs/comandos-q12.md)
+- **Comandos para correr as queries na interface:** [`docs/comandos-q12.md`](docs/comandos-q12.md)
 - **Instalar o MonetDB:** [`docs/instalar-monetdb.md`](docs/instalar-monetdb.md)
 - **Estado da tese:** [`docs/estado-da-tese.md`](docs/estado-da-tese.md)
 
