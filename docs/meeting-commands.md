@@ -10,11 +10,12 @@ monetdbd start ~/farms/teste
 mclient -d tpch
 ```
 
-I use two versions of the data:
+I use three versions of the data. The foreign key is `lineitem.l_orderkey` → `orders.o_orderkey`.
 
 | Schema | `lineitem` | `orders` | Foreign key |
 |---|---|---|---|
 | `sys` | 60,175 rows | 15,000 rows | yes |
+| `tx100` | 100 times more, sorted | 100 times more, sorted | no |
 | `tx100sh` | 100 times more, shuffled | 100 times more, shuffled | no |
 
 ## 2. The query and its result
@@ -66,9 +67,34 @@ This counts the `algebra.join` copies in the plan. Mitosis splits `lineitem` int
 
 In section 3 there was only one join because the table was too small to split. The pipeline engine does not use mitosis: its workers pick up slices as they go.
 
-## 6. Hash join: pipeline engine, larger tables
+## 6. Which algorithm does classic pick?
+
+`explain` only shows `algebra.join`, so I run the query with `trace` to see the choice. First, the sorted tables:
 
 ```sql
+set schema tx100;
+trace select * from q12;
+select splitpart(stmt, '#', 2) as algorithm
+from sys.tracelog() where stmt like '%algebra.join%';
+```
+
+Then the shuffled ones:
+
+```sql
+set schema tx100sh;
+trace select * from q12;
+select splitpart(stmt, '#', 2) as algorithm
+from sys.tracelog() where stmt like '%algebra.join%';
+```
+
+Same plan, different algorithm: `mergejoin_int` when the keys are sorted, `hashjoin` when they are shuffled. There is one row per mitosis piece. The hash table is kept, so later runs say `using existing hash`.
+
+The pipeline engine cannot switch like this: its algorithm is already written in the plan.
+
+## 7. Hash join: pipeline engine, larger tables
+
+```sql
+set schema tx100sh;
 set sys.pipeline = true;
 \|grep oahash
 explain physical select * from q12;
