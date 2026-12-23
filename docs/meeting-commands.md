@@ -1,8 +1,8 @@
-# MonetDB meeting cheat sheet: TPC-H q12
+# TPC-H q12 in MonetDB: classic vs pipeline
 
-Keep this open during the meeting. Everything after step 1 is typed at the `sql>` prompt.
+I run the same query on both engines and compare how each one does the join.
 
-## 1. Open and close
+## 1. Start
 
 ```bash
 source ~/usar-dev.sh
@@ -10,14 +10,14 @@ monetdbd start ~/farms/teste
 mclient -d tpch
 ```
 
-If it says `monetdbd` is already running, just carry on. To leave: `\q`, then `monetdbd stop ~/farms/teste`.
+I use two versions of the data:
 
-| Schema | Data | Use it to show |
-|---|---|---|
-| `sys` | original test data, `lineitem` has 60,175 rows | the plain q12 plan |
-| `tx100sh` | 100 times bigger, shuffled, no foreign key | mitosis and the real hash join |
+| Schema | `lineitem` | `orders` | Foreign key |
+|---|---|---|---|
+| `sys` | 60,175 rows | 15,000 rows | yes |
+| `tx100sh` | 100 times more, shuffled | 100 times more, shuffled | no |
 
-## 2. Data and result
+## 2. The query and its result
 
 ```sql
 set schema sys;
@@ -26,9 +26,9 @@ select count(*) from orders;
 select * from q12;
 ```
 
-Expected: MAIL 64 / 86, SHIP 61 / 96.
+q12 joins `orders` with `lineitem` and counts high and low priority orders for MAIL and SHIP.
 
-## 3. Plan without pipeline (classic engine)
+## 3. Classic engine
 
 ```sql
 set sys.pipeline = false;
@@ -37,11 +37,9 @@ explain physical select * from q12;
 \|
 ```
 
-**Look for:** one `algebra.join`. The algorithm is chosen when it runs, not in the plan.
+The join is a single `algebra.join`. The plan does not say which algorithm it uses: MonetDB picks it at run time.
 
-`\|grep` hides normal results while it is on. `\|` alone turns it off.
-
-## 4. Plan with pipeline
+## 4. Pipeline engine
 
 ```sql
 set sys.pipeline = true;
@@ -50,9 +48,11 @@ explain physical select * from q12;
 \|
 ```
 
-**Look for:** `fhash.build` and `fhash.probe` inside `language.pipelines` blocks. The foreign key already stores the matching row position, so `fhash` is an array lookup, not hashing by value.
+The join is now split into `fhash.build` and `fhash.probe`, each inside a `language.pipelines` block that the workers run in parallel.
 
-## 5. Mitosis (classic engine, big tables)
+There is no hashing by value here. The foreign key already gives the position of the matching order, so `fhash` is just an array lookup.
+
+## 5. Mitosis: classic engine, larger tables
 
 ```sql
 set schema tx100sh;
@@ -62,169 +62,27 @@ explain physical select * from q12;
 \|
 ```
 
-**Look for:** the number of `algebra.join` copies, normally one per thread. The small tables show only 1, because mitosis does not split below about 100,000 rows. The pipeline engine does not use mitosis: its workers take slices while the query runs.
+This counts the `algebra.join` copies in the plan. Mitosis splits `lineitem` into pieces, normally one per thread, and each piece gets its own join.
 
-## 6. The real hash join (pipeline, big tables)
+In section 3 there was only one join because the table was too small to split. The pipeline engine does not use mitosis: its workers pick up slices as they go.
+
+## 6. Hash join: pipeline engine, larger tables
 
 ```sql
-set schema tx100sh;
 set sys.pipeline = true;
 \|grep oahash
 explain physical select * from q12;
 \|
 ```
 
-| Instruction | What it does |
+Without the foreign key, the pipeline engine needs a real hash join:
+
+| Step | What happens |
 |---|---|
-| `oahash.new` | creates the shared hash table, sized from an **estimate** (406,202) |
+| `oahash.new` | creates one hash table shared by all workers |
 | `oahash.build` | inserts the filtered `lineitem` keys |
 | `oahash.frequency` | counts repeated keys |
-| `oahash.probe` | looks up every `orders` key |
-| `oahash.expand`, `oahash.explode` | produce one output row per match |
+| `oahash.probe` | looks up every key from `orders` |
+| `oahash.expand`, `oahash.explode` | write one row per match |
 
-The `oahash.new(nil:str, 5)` line belongs to the `GROUP BY`, not to the join.
-
-## 7. Interesting commands
-
-### Which algorithm did the classic engine pick?
-
-```sql
-set schema sys;
-set sys.pipeline = false;
-trace select * from q12;
-select ticks as usec, splitpart(stmt, '#', 2) as algorithm
-from sys.tracelog() where stmt like '%algebra.join%';
-```
-
-Small tables: `mergejoin_void`. Now the big ones:
-
-```sql
-set schema tx100sh;
-trace select * from q12;
-select ticks as usec, splitpart(stmt, '#', 2) as algorithm
-from sys.tracelog() where stmt like '%algebra.join%';
-```
-
-Expected: `hashjoin`, one row per mitosis piece. After the first run it says `using existing hash`.
-
-### Estimated versus real size of the hash table
-
-```sql
-select count(*) as real_rows, count(distinct l_orderkey) as real_keys
-from tx100sh.lineitem
-where l_shipmode in ('MAIL', 'SHIP')
-and l_commitdate < l_receiptdate and l_shipdate < l_commitdate
-and l_receiptdate >= date '1994-01-01'
-and l_receiptdate < date '1995-01-01';
-```
-
-Real: 30,700 rows and 28,500 keys. Estimate: 406,202. This gap is a good reason to decide at run time.
-
-### The hash table the classic engine keeps
-
-```sql
-set schema tx100sh;
-set sys.pipeline = false;
-select * from q12;
-select "column", count, hashes
-from sys.storage('tx100sh', 'orders')
-where "column" = 'o_orderkey';
-```
-
-`hashes` is in bytes, about 13 MB. The next query can reuse it.
-
-### Slowest instructions
-
-```sql
-set schema tx100sh;
-set sys.pipeline = true;
-trace select * from q12;
-select ticks as usec, substring(stmt, 1, 90) as instruction
-from sys.tracelog() order by ticks desc limit 8;
-```
-
-`function user.main` is the total time. Inside a pipeline, each time is the sum over all workers.
-
-### Compare the two engines
-
-```sql
-set schema tx100sh;
-\t performance
-set sys.pipeline = false;
-select * from q12;
-select * from q12;
-set sys.pipeline = true;
-select * from q12;
-select * from q12;
-\t none
-```
-
-Ignore the first run of each pair and read `run`. This is a demo, not a benchmark.
-
-### Turn mitosis off
-
-```sql
-set schema tx100sh;
-set sys.pipeline = false;
-set optimizer = 'no_mitosis_pipe';
-\|grep -c algebra.join
-explain physical select * from q12;
-\|
-set optimizer = 'default_pipe';
-```
-
-Expected: 1.
-
-### Other plan views
-
-```sql
-set schema sys;
-explain select * from q12;
-explain show details select * from q12;
-explain before physical select * from q12;
-```
-
-In order: the relational plan, the same plan with estimated row counts, and the MAL program before the MAL optimizers.
-
-### Other queries
-
-`q1` to `q22` are all saved in `sys`. Good ones for joins:
-
-```sql
-set schema sys;
-select * from q5;
-select * from q9;
-select * from q3 limit 10;
-```
-
-Add the limit yourself for `q2` (100), `q3` (10), `q10` (20), `q18` (100) and `q21` (100).
-
-### Engine, version and threads
-
-```sql
-select value from sys.var() where name = 'pipeline';
-select name, value from sys.env()
-where name in ('revision', 'gdk_nr_threads');
-select current_schema;
-```
-
-### Client shortcuts
-
-| Command | Effect |
-|---|---|
-| `\d` | list tables and views |
-| `\d lineitem` | columns and keys of a table |
-| `\d q12` | text of the saved query |
-| `\w-1` | do not cut long lines (`\w0` goes back) |
-| `\>/tmp/plan.txt` | send output to a file (`\>` goes back to the screen) |
-| `\help explain` | syntax of a command |
-
-## 8. If something looks wrong
-
-| Problem | Fix |
-|---|---|
-| a query prints nothing | the filter is still on: type `\|` |
-| the counts are 100 times too big | you are in `tx100sh`: `set schema sys;` |
-| `no such table` for `q3`, `q5`... | same fix: `set schema sys;` |
-| `mclient: command not found` | `source ~/usar-dev.sh` |
-| cannot connect | `monetdbd start ~/farms/teste` |
+The size of the table is fixed in the plan from an estimate: 406,202 rows. Only 30,700 rows actually pass the filter. This is where my thesis comes in: choosing the join strategy at run time, using the real size.
