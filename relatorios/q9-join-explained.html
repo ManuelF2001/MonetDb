@@ -1,0 +1,117 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>TPC-H q9 in MonetDB: the joins explained</title><style>
+@page{size:A4;margin:15mm 16mm}body{font:11pt/1.45 "DejaVu Sans",sans-serif;color:#1d2530;margin:0}
+h2 code,h3 code{font:inherit;font-family:"DejaVu Sans Mono",monospace;font-size:.95em}
+h1{font-size:19pt;color:#154360;margin:0 0 3mm}h2{font-size:14pt;color:#154360;margin:7mm 0 2mm;break-after:avoid}h3{font-size:11.5pt;margin:4mm 0 1mm;break-after:avoid}
+p{margin:2mm 0}p:has(+pre),p:has(+table),p:has(+figure){break-after:avoid}
+pre{background:#f1f3f8;border-radius:4px;padding:3mm;margin:2mm 0;break-inside:avoid;white-space:pre}
+code{font:10pt "DejaVu Sans Mono",monospace}table{border-collapse:collapse;width:100%;margin:2mm 0;break-inside:avoid}td,th{border-bottom:1px solid #cdd4df;padding:1.5mm 2mm;text-align:left;vertical-align:top}td.n,th.n{text-align:right;white-space:nowrap}
+figure{margin:3mm 0;break-inside:avoid}svg{width:100%;display:block}svg text{font:12px "DejaVu Sans",sans-serif;fill:#1d2530}
+li{margin:1mm 0}ul{padding-left:5mm;margin:2mm 0}</style>
+<h1>TPC-H q9 in MonetDB: the joins explained</h1>
+<p>q12 had one join. q9 has five, so it shows something new: <strong>the order of the joins</strong>, and a join on several columns at once.</p>
+<ul>
+<li><strong>Classic</strong> carries all 60,175 <code>lineitem</code> rows through three joins and only filters the "green" parts in the last one.</li>
+<li><strong>Pipeline</strong> filters the green parts first. After the first probe only 3,223 rows are left.</li>
+<li>The pipeline uses array lookups (<code>fhash</code>) for four joins and a real hash table (<code>oahash</code>) for one.</li>
+<li>With more data, that hash table starts <strong>too small</strong> and has to grow. In q12 it was too big.</li>
+</ul>
+
+<h2>1. What q9 asks</h2>
+<p>Profit per country and per year, counting only parts with "green" in the name. It comes from <code>q9.test</code>, in MonetDB's own TPC-H tests.</p>
+<pre><code>profit = l_extendedprice * (1 - l_discount) - ps_supplycost * l_quantity</code></pre>
+<table><tr><th>Table</th><th class="n">Rows</th><th>Why q9 needs it</th></tr>
+<tr><td><code>lineitem</code></td><td class="n">60,175</td><td>price, discount and quantity of each sale</td></tr>
+<tr><td><code>orders</code></td><td class="n">15,000</td><td>the year</td></tr>
+<tr><td><code>partsupp</code></td><td class="n">8,000</td><td>what the part cost from that supplier</td></tr>
+<tr><td><code>part</code></td><td class="n">2,000</td><td>the name; 107 parts are "green"</td></tr>
+<tr><td><code>supplier</code></td><td class="n">100</td><td>which country</td></tr>
+<tr><td><code>nation</code></td><td class="n">25</td><td>the country name</td></tr></table>
+<p>The result has 173 rows. The official test passes on this database.</p>
+
+<h2>2. Same query, two join orders</h2>
+<p>The numbers are the rows that come out of each step.</p>
+<figure><svg viewBox="0 0 664 304" role="img" aria-label="Join order and row counts in the classic and pipeline engines">
+<g font-weight="bold"><text x="0" y="16" style="font-weight:bold;font-size:14px">Classic</text><text x="350" y="16" style="font-weight:bold;font-size:14px">Pipeline</text></g>
+<rect x="0" y="30" width="310" height="44" rx="5" fill="#e9edf4"/><text x="10" y="48">supplier + nation</text><text x="10" y="65" style="font-size:11px;fill:#4a5565">foreign key</text><text x="300" y="57" text-anchor="end" style="font-weight:bold;font-size:14px">100</text><path d="M155.0 75v9m-4 -4l4 4l4 -4" stroke="#5b6777" fill="none" stroke-width="1.5"/><rect x="0" y="86" width="310" height="44" rx="5" fill="#f6d9b8"/><text x="10" y="104">+ lineitem</text><text x="10" y="121" style="font-size:11px;fill:#4a5565">hash join on supplier</text><text x="300" y="113" text-anchor="end" style="font-weight:bold;font-size:14px">60,175</text><path d="M155.0 131v9m-4 -4l4 4l4 -4" stroke="#5b6777" fill="none" stroke-width="1.5"/><rect x="0" y="142" width="310" height="44" rx="5" fill="#f6d9b8"/><text x="10" y="160">+ orders</text><text x="10" y="177" style="font-size:11px;fill:#4a5565">foreign key</text><text x="300" y="169" text-anchor="end" style="font-weight:bold;font-size:14px">60,175</text><path d="M155.0 187v9m-4 -4l4 4l4 -4" stroke="#5b6777" fill="none" stroke-width="1.5"/><rect x="0" y="198" width="310" height="44" rx="5" fill="#f6d9b8"/><text x="10" y="216">+ partsupp</text><text x="10" y="233" style="font-size:11px;fill:#4a5565">foreign key</text><text x="300" y="225" text-anchor="end" style="font-weight:bold;font-size:14px">60,175</text><path d="M155.0 243v9m-4 -4l4 4l4 -4" stroke="#5b6777" fill="none" stroke-width="1.5"/><rect x="0" y="254" width="310" height="44" rx="5" fill="#cfe6d4"/><text x="10" y="272">+ green parts (107)</text><text x="10" y="289" style="font-size:11px;fill:#4a5565">hash join on part</text><text x="300" y="281" text-anchor="end" style="font-weight:bold;font-size:14px">3,223</text><rect x="350" y="30" width="310" height="44" rx="5" fill="#cfe6d4"/><text x="360" y="48">green parts (107) + partsupp</text><text x="360" y="65" style="font-size:11px;fill:#4a5565">fhash: array lookup</text><text x="650" y="57" text-anchor="end" style="font-weight:bold;font-size:14px">428</text><path d="M505.0 75v9m-4 -4l4 4l4 -4" stroke="#5b6777" fill="none" stroke-width="1.5"/><rect x="350" y="86" width="310" height="44" rx="5" fill="#cfe6d4"/><text x="360" y="104">+ supplier + nation</text><text x="360" y="121" style="font-size:11px;fill:#4a5565">fhash: array lookup</text><text x="650" y="113" text-anchor="end" style="font-weight:bold;font-size:14px">428</text><path d="M505.0 131v9m-4 -4l4 4l4 -4" stroke="#5b6777" fill="none" stroke-width="1.5"/><rect x="350" y="142" width="310" height="44" rx="5" fill="#cfe6d4"/><text x="360" y="160">build the hash table</text><text x="360" y="177" style="font-size:11px;fill:#4a5565">oahash, four linked tables</text><text x="650" y="169" text-anchor="end" style="font-weight:bold;font-size:14px">428</text><path d="M505.0 187v9m-4 -4l4 4l4 -4" stroke="#5b6777" fill="none" stroke-width="1.5"/><rect x="350" y="198" width="310" height="44" rx="5" fill="#cfe6d4"/><text x="360" y="216">+ lineitem (60,175 rows read)</text><text x="360" y="233" style="font-size:11px;fill:#4a5565">oahash: real hash join</text><text x="650" y="225" text-anchor="end" style="font-weight:bold;font-size:14px">3,223</text><path d="M505.0 243v9m-4 -4l4 4l4 -4" stroke="#5b6777" fill="none" stroke-width="1.5"/><rect x="350" y="254" width="310" height="44" rx="5" fill="#cfe6d4"/><text x="360" y="272">+ orders</text><text x="360" y="289" style="font-size:11px;fill:#4a5565">fhash: array lookup</text><text x="650" y="281" text-anchor="end" style="font-weight:bold;font-size:14px">3,223</text>
+</svg></figure>
+<p>The two engines use different code to choose the order: <code>order_joins</code> for classic and <code>order_joins_bushy</code> for the pipeline, both in <code>sql/server/rel_optimize_join.c</code>. "Bushy" means it may prepare a group of small tables first and join the big one afterwards, which is what happens here.</p>
+
+<h2>3. Classic: five <code>algebra.join</code></h2>
+<p>The plan does not say which algorithm each one uses. <code>trace</code> shows the choice made while running:</p>
+<table><tr><th>Join</th><th>Algorithm</th><th>Why</th></tr>
+<tr><td>supplier, nation</td><td><code>mergejoin_void</code></td><td>the foreign key already gives the row position</td></tr>
+<tr><td>+ lineitem</td><td><code>hashjoin</code></td><td>joined on <code>l_suppkey</code>, which is not sorted</td></tr>
+<tr><td>+ orders</td><td><code>mergejoin_void</code></td><td>foreign key position</td></tr>
+<tr><td>+ partsupp</td><td><code>mergejoin_void</code></td><td>foreign key position</td></tr>
+<tr><td>+ green parts</td><td><code>hashjoin</code></td><td>small new hash table with the 107 parts</td></tr></table>
+<p>The first hash table is on the <code>l_suppkey</code> column of <code>lineitem</code>. MonetDB keeps it, so later runs say <code>using existing hash</code>. The second is made again in every run, because it depends on the filter.</p>
+
+<h2>4. Pipeline: two kinds of hash table</h2>
+<h3><code>fhash</code>: array lookup</h3>
+<p>Used for <code>part</code>, <code>nation</code>, <code>supplier</code> and <code>orders</code>. The foreign key stores the position of the matching row, so there is no hashing of values: it just reads that position in an array.</p>
+<h3><code>oahash</code>: real hash join</h3>
+<p>Used between <code>lineitem</code> and the green part of <code>partsupp</code> (428 rows). Here the plan has three conditions: part, (part, supplier) and supplier. So the table is built one column at a time:</p>
+<table><tr><th>Plan line</th><th>What it does</th></tr>
+<tr><td><code>oahash.build</code> (1st)</td><td>stores each different <code>p_partkey</code></td></tr>
+<tr><td><code>oahash.build</code> (2nd, 3rd)</td><td>add the other two columns, each linked to the previous table</td></tr>
+<tr><td><code>oahash.frequency</code></td><td>counts how many rows each key has</td></tr>
+<tr><td><code>oahash.build</code> (4th)</td><td>stores the rows of each key</td></tr>
+<tr><td><code>oahash.probe</code></td><td>looks up <code>l_partkey</code>: 60,175 rows go in, 3,223 come out</td></tr>
+<tr><td><code>oahash.combined_probe</code> (twice)</td><td>checks the other two columns for those rows</td></tr>
+<tr><td><code>oahash.expand</code>, <code>oahash.explode</code></td><td>write one row per match</td></tr></table>
+<p>The other two <code>oahash.new</code> in the plan (<code>str</code> and <code>int</code>) are for the <code>GROUP BY</code> of country and year, not for a join.</p>
+<h3>An open question</h3>
+<p>The second condition alone is enough: <code>lineitem</code> has a foreign key to <code>partsupp</code>, and it already gives the exact row. The other two conditions remove nothing. But the code only uses <code>fhash</code> when there is <strong>exactly one</strong> condition (<code>rel_pphash.c</code>, line 363), so q9 gets the heavier <code>oahash</code>. Could this join be an <code>fhash</code> too? This is my reading of the code. I have not tried it.</p>
+
+<h2>5. The size of the hash table</h2>
+<p>The plan sets the starting size from an estimate. In this test the tables are so small that they get the minimum, 8,192 slots, and that is enough. With real TPC-H data at scale 1 (6 million <code>lineitem</code> rows) it is not:</p>
+<table><tr><th></th><th class="n">q9, scale 1</th></tr>
+<tr><td>Rows estimated in the plan</td><td class="n">10,000</td></tr>
+<tr><td>Rows that really go in</td><td class="n">42,656</td></tr>
+<tr><td>Starting size</td><td class="n">32,768 slots</td></tr>
+<tr><td>Size after growing (seen in <code>gdb</code>)</td><td class="n">131,072 slots</td></tr></table>
+<p>The table grows four times bigger when it is about 70% full (<code>ht_rehash</code> in <code>pp_hash.c</code>). Three of the four tables reached that point. The estimate is low because the plan assumes that "green" keeps 1% of the parts, and it really keeps about 5%.</p>
+<p><strong>For the thesis:</strong> in q12 the estimate was about 13 times too high; in q9 it is about 4 times too low. That is a good argument for choosing the size and the strategy at run time.</p>
+
+<h2>6. Times</h2>
+<table><tr><th>Scale 1, warm, 9 runs each</th><th class="n">Middle value</th><th class="n">Range</th></tr>
+<tr><td>Classic</td><td class="n">243 ms</td><td class="n">221 to 289 ms</td></tr>
+<tr><td>Pipeline</td><td class="n">168 ms</td><td class="n">145 to 200 ms</td></tr></table>
+<p>Measured on a cloud machine with 2 cores, not on my PC, so this is only an indication. Carrying fewer rows probably explains most of the difference, but I have not measured that separately. With the small test database both take about 5 ms, too little to compare.</p>
+
+<h2>7. Tools to look deeper</h2>
+<h3><code>mserver5 --dbpath=... --pipeline</code></h3>
+<p><code>monetdbd</code> is a manager that starts <code>mserver5</code> in the background. Starting <code>mserver5</code> by hand lets me pass options, see its messages and run it inside <code>gdb</code>. It does not replace <code>mclient -d tpch</code>, which is only the client where I type queries.</p>
+<p>For a database made with <code>monetdb create</code> the command also needs the key file, or the login fails. Only one server can open a database, so <code>monetdbd</code> has to stop first.</p>
+<pre><code>DB=~/farms/teste/tpch
+mserver5 --dbpath=$DB --set monet_vault_key=$DB/.vaultkey --pipeline</code></pre>
+<h3>Finding the C code: <code>pp_hash.c</code></h3>
+<p>A plan line has the form <code>module.function</code>, without a file or line number. There are two ways to get there:</p>
+<ul><li><strong>From the plan:</strong> <code>sys.malfunctions()</code> gives the name of the C function.</li>
+<li><strong>From the log:</strong> with <code>ALGO</code> logging on, each log line starts with the file, line and function, such as <code>gdk/gdk_join.c:3250 hashjoin</code>.</li></ul>
+<table><tr><th>In the plan</th><th>C function</th><th>File and line</th></tr>
+<tr><td><code>fhash.build</code></td><td><code>FHASHbuild</code></td><td><code>pp_hash.c:1814</code></td></tr>
+<tr><td><code>fhash.probe</code></td><td><code>FHASHprobe</code></td><td><code>pp_hash.c:2355</code></td></tr>
+<tr><td><code>oahash.new</code></td><td><code>OAHASHnew</code></td><td><code>pp_hash.c:495</code></td></tr>
+<tr><td><code>oahash.build</code></td><td><code>OAHASHbuild</code></td><td><code>pp_hash.c:1563</code></td></tr>
+<tr><td><code>oahash.probe</code></td><td><code>OAHASHprobe</code></td><td><code>pp_hash.c:2439</code></td></tr>
+<tr><td><code>oahash.combined_probe</code></td><td><code>OAHASHprobe_cmbd</code></td><td><code>pp_hash.c:3112</code></td></tr>
+<tr><td><code>algebra.join</code></td><td><code>ALGjoin</code>, then <code>BATjoin</code></td><td><code>gdk_join.c:4907</code></td></tr></table>
+<p>Line numbers are for version <code>8e973f661d</code>, the one on my PC. <code>pp_hash.c</code> writes no log lines of its own, so for the pipeline the log only shows which function was called and how long it took.</p>
+<h3><code>--logging</code></h3>
+<p>It needs a component and a level: <code>--logging=ALGO=DEBUG</code>. This logs everything from the start, about 10 MB in a few seconds. It is easier to turn it on in SQL for one query. The log is the file <code>mdbtrace.log</code>, inside the database folder.</p>
+<h3><code>gdb</code></h3>
+<p>A debugger: it stops the server at a C function and shows its variables. For q9 I stop at <code>OAHASHbuild</code> and see 428 rows going into a table with 8,192 slots. It needs MonetDB compiled in Debug mode, which goes in a separate folder.</p>
+<h3><code>--set gdk_nr_threads=1</code></h3>
+<p>One worker thread. With several, the others keep running while I step through one, and it gets confusing. It is for debugging only: times measured like this do not show the parallel part.</p>
+<h3><code>-fraw</code> and the timers</h3>
+<p><code>-fraw</code> prints results without the table box, good for saving plans to a file. The timers are a different option, <code>-t</code>: <code>-tclock</code> gives the total, and <code>-tperf</code> splits it into <code>sql</code> (making the plan), <code>opt</code> (optimising it), <code>run</code> (running it) and <code>clk</code> (total).</p>
+<h3>TPC-H and TPC-DS</h3>
+<p>TPC-H is the benchmark with q9 and q12: 8 tables and 22 queries. TPC-DS is newer and more complex: 24 tables and 99 queries, with data less evenly spread. That makes it a harder test for join strategies later on.</p>
+
+<h2>8. Common questions</h2>
+<p><strong>Why does the pipeline build on <code>partsupp</code> and not on <code>lineitem</code>?</strong><br>Because after the green filter it is the small side: 428 rows against 60,175.</p>
+<p><strong>Is the pipeline faster because of the hash join?</strong><br>I cannot say that. It also uses another join order, so it handles far fewer rows. To compare only the join, both would need the same order.</p>
+<p><strong>Why does classic have more joins with bigger data?</strong><br>Mitosis splits <code>lineitem</code> into pieces. With 2 pieces, at scale 1, the plan has 9 joins: 1 plus 4 for each piece.</p>
+<p><strong>Does the pipeline split the join by key?</strong><br>No. All workers write to one shared table.</p>
+</html>
