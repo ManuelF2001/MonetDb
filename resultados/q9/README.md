@@ -19,3 +19,18 @@ A quente, 9 execuções cada, campo `run` do `mclient -tperf`, 2 núcleos na nuv
 | q9b | pipeline | 161 ms | 150 a 194 ms |
 
 A `q9b` (`sql/04-vista-q9b.sql`) é a q9 com `s_suppkey = ps_suppkey` e `p_partkey = ps_partkey` em vez de ligar a `lineitem`. O resultado é igual.
+
+## Tempos com 30 milhões de linhas (`tx500`)
+
+Mesmas condições. O schema cria-se com `scripts/criar-schema-grande.sh`.
+
+| Query | Motor | Mediana | Intervalo |
+|---|---|---|---|
+| q9 | clássico | 1,59 s | 1,39 a 2,21 s |
+| q9b | clássico | 0,71 s | 0,67 a 0,75 s |
+| q9 | pipeline | 1,05 s | 0,98 a 1,10 s |
+| q9b | pipeline | 1,06 s | 0,98 a 1,30 s |
+
+Só com a condição do `supplier` mudada: 0,75 a 0,81 s. Só com a do `part`: 0,68 a 0,71 s. Trocar só a ordem das condições no texto não muda nada (3 execuções cada, clássico).
+
+Estimativas no plano do pipeline: join 50 000 linhas (reais 214 000; três tabelas crescem a partir de 131 072 posições); `GROUP BY` 3 341 562 grupos (reais 173).

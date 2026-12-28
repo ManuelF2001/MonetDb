@@ -1,5 +1,5 @@
 -- A mesma q9, com as condições do WHERE escritas de outra forma: supplier e part ligam-se
--- a partsupp em vez de a lineitem. O resultado é igual, mas o motor clássico escolhe outra ordem.
+-- a partsupp em vez de a lineitem. O resultado é igual, mas o motor clássico passa lineitem por um hash join em vez de dois.
 set schema sys;
 create or replace view q9b as
 select nation, o_year, sum(amount) as sum_profit

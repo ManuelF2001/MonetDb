@@ -13,7 +13,7 @@ li{margin:1mm 0}ul{padding-left:5mm;margin:2mm 0}</style>
 <li><strong>Classic</strong> carries all 60,175 <code>lineitem</code> rows through three joins and only filters the "green" parts in the last one.</li>
 <li><strong>Pipeline</strong> filters the green parts first. After the first probe only 3,223 rows are left.</li>
 <li>The pipeline uses array lookups (<code>fhash</code>) for four joins and a real hash table (<code>oahash</code>) for one.</li>
-<li>The <strong>join order</strong> decides the time. With the same query written another way, classic takes half the time and ends slightly ahead of the pipeline.</li>
+<li>The <strong>plan</strong> decides the time. With the same query written another way, classic takes less than half the time and beats the pipeline.</li>
 <li>With more data, that hash table starts <strong>too small</strong> and has to grow. In q12 it was too big.</li>
 </ul>
 
@@ -72,21 +72,30 @@ li{margin:1mm 0}ul{padding-left:5mm;margin:2mm 0}</style>
 <tr><td>Starting size</td><td class="n">32,768 slots</td></tr>
 <tr><td>Size after growing (seen in <code>gdb</code>)</td><td class="n">131,072 slots</td></tr></table>
 <p>The table grows four times bigger when it is about 70% full (<code>ht_rehash</code> in <code>pp_hash.c</code>). Three of the four tables reached that point. The estimate is low because the plan assumes that "green" keeps 1% of the parts, and it really keeps about 5%.</p>
+<p>With 30 million rows (section 6) it is the same: 50,000 rows estimated, 214,000 real. The table for the <code>GROUP BY</code> is wrong the other way: it is prepared for 3.3 million groups, about 16.8 million slots, and there are only 173.</p>
 <p><strong>For the thesis:</strong> in q12 the estimate was about 13 times too high; in q9 it is about 4 times too low. That is a good argument for choosing the size and the strategy at run time.</p>
 
-<h2>6. The join order decides the time</h2>
-<p><code>q9b</code> is q9 with two conditions written another way. The meaning and the result are the same:</p>
+<h2>6. The plan decides the time</h2>
+<p><code>q9b</code> is q9 with two conditions written another way:</p>
 <table><tr><th>q9</th><th>q9b</th></tr>
 <tr><td><code>s_suppkey = l_suppkey</code></td><td><code>s_suppkey = ps_suppkey</code></td></tr>
 <tr><td><code>p_partkey = l_partkey</code></td><td><code>p_partkey = ps_partkey</code></td></tr></table>
-<p>With q9b, classic also filters the green parts first, and joins <code>lineitem</code> with 428 rows instead of carrying all 60,175.</p>
-<table><tr><th>Scale 1, warm, 9 runs each</th><th class="n">Middle value</th><th class="n">Range</th></tr>
-<tr><td>Classic, q9</td><td class="n">280 ms</td><td class="n">255 to 342 ms</td></tr>
-<tr><td>Classic, <strong>q9b</strong></td><td class="n"><strong>139 ms</strong></td><td class="n">123 to 159 ms</td></tr>
-<tr><td>Pipeline, q9</td><td class="n">157 ms</td><td class="n">147 to 196 ms</td></tr>
-<tr><td>Pipeline, q9b</td><td class="n">161 ms</td><td class="n">150 to 194 ms</td></tr></table>
-<p>Classic takes half the time and the pipeline does not change, because it already filtered first. So in q9 the pipeline does not win because of its hash join: it wins because it picks a better order.</p>
-<p>Measured on a cloud machine with 2 cores, not on my PC, so this is only an indication. The pipeline may gain more with more cores. On the small test database, classic goes from about 4 ms to 2 ms.</p>
+<p>The result cannot change, because q9 already says that <code>ps_suppkey = l_suppkey</code> and <code>ps_partkey = l_partkey</code>. But classic only follows the links that are written, so it finds another plan.</p>
+<p>I tested with the same data 500 times larger, 30 million <code>lineitem</code> rows (schema <code>tx500</code>):</p>
+<table><tr><th>30 million rows, warm, 9 runs each</th><th class="n">Middle value</th><th class="n">Range</th></tr>
+<tr><td>Classic, q9</td><td class="n">1.59 s</td><td class="n">1.39 to 2.21 s</td></tr>
+<tr><td>Classic, <strong>q9b</strong></td><td class="n"><strong>0.71 s</strong></td><td class="n">0.67 to 0.75 s</td></tr>
+<tr><td>Pipeline, q9</td><td class="n">1.05 s</td><td class="n">0.98 to 1.10 s</td></tr>
+<tr><td>Pipeline, q9b</td><td class="n">1.06 s</td><td class="n">0.98 to 1.30 s</td></tr></table>
+<h3>Why it is faster</h3>
+<p>In q9, classic sends all 30 million rows through <strong>two real hash joins</strong>, one with <code>supplier</code> and one with the green parts. In q9b only one is left. I also tested each change alone:</p>
+<table><tr><th>Classic, 30 million rows</th><th>Real hash joins over all of <code>lineitem</code></th><th class="n">Time</th></tr>
+<tr><td>q9</td><td>supplier and part</td><td class="n">1.5 to 1.8 s</td></tr>
+<tr><td>Only the supplier change</td><td>part; supplier uses the foreign key</td><td class="n">about 0.75 s</td></tr>
+<tr><td>Only the part change</td><td>green <code>partsupp</code>; filters first</td><td class="n">about 0.7 s</td></tr>
+<tr><td>Same conditions, other order in the text</td><td>supplier and part</td><td class="n">1.7 to 1.8 s</td></tr></table>
+<p>The pipeline already did only one hash join over <code>lineitem</code> in q9, so it does not change. In this test it beats classic in q9 because of its plan, not because its hash join is faster.</p>
+<p>All times are from a cloud machine with 2 cores, not my PC. With more cores the comparison may change.</p>
 
 <h2>7. Tools to look deeper</h2>
 <h3><code>mserver5 --dbpath=... --pipeline</code></h3>
@@ -120,7 +129,7 @@ li{margin:1mm 0}ul{padding-left:5mm;margin:2mm 0}</style>
 
 <h2>8. Common questions</h2>
 <p><strong>Why does the pipeline build on <code>partsupp</code> and not on <code>lineitem</code>?</strong><br>Because after the green filter it is the small side: 428 rows against 60,175.</p>
-<p><strong>Is the pipeline faster because of the hash join?</strong><br>Not in my test. The gain came from the join order: with the same kind of order (<code>q9b</code>), classic was slightly faster than the pipeline.</p>
+<p><strong>Is the pipeline faster because of the hash join?</strong><br>Not in my test. Its plan does one hash join over <code>lineitem</code> and classic does two. When classic also does only one (<code>q9b</code>), it is faster than the pipeline.</p>
 <p><strong>Why does classic have more joins with bigger data?</strong><br>Mitosis splits <code>lineitem</code> into pieces. With 2 pieces, at scale 1, the plan has 9 joins: 1 plus 4 for each piece.</p>
 <p><strong>Does the pipeline split the join by key?</strong><br>No. All workers write to one shared table.</p>
 </html>

@@ -15,7 +15,7 @@
 
 ## Pistas da q9
 1. A ordem dos joins muda: o clássico leva as 60 175 linhas por três joins e só filtra no fim; o pipeline filtra primeiro e fica com 3 223.
-2. Com as condições escritas de outra forma (`q9b`), o clássico também filtra primeiro: em SF 1 passa de 280 para 139 ms, contra 157 ms do pipeline (2 núcleos). O ganho do pipeline na q9 vem da ordem dos joins, não do hash join.
+2. Com duas condições escritas de outra forma (`q9b`), o clássico passa `lineitem` por um hash join em vez de dois: com 30 milhões de linhas (`tx500`) vai de 1,59 para 0,71 s, contra 1,05 s do pipeline (2 núcleos, nuvem). Neste teste, o ganho do pipeline na q9 vem do plano, não do hash join.
 3. A estimativa sai baixa (SF 1: 10 000 linhas para 42 656 reais) e três das quatro tabelas crescem de 32 768 para 131 072 posições. Na q12 saía alta.
 4. O join com `partsupp` usa `oahash` com três condições, embora a chave estrangeira já dê a linha. O `fhash` só é usado com uma condição (`rel_pphash.c:363`). Hipótese por testar: podia ser `fhash`.
 

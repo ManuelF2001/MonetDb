@@ -66,9 +66,14 @@ explain physical select * from q9;
 - `fhash`, four joins: array lookup with the foreign key.
 - `oahash`, one join: real hash join, `lineitem` with the filtered `partsupp`.
 
-## 5. Same query, better order for classic
+## 5. Same query, better plan for classic
 
-`q9b` is q9 with the `WHERE` written another way: `supplier` and `part` are joined to `partsupp` instead of `lineitem`. The result is the same.
+`q9b` is q9 with two conditions written another way. The result is the same:
+
+| q9 | q9b |
+|---|---|
+| `s_suppkey = l_suppkey` | `s_suppkey = ps_suppkey` |
+| `p_partkey = l_partkey` | `p_partkey = ps_partkey` |
 
 ```sql
 set sys.pipeline = false;
@@ -77,18 +82,43 @@ explain physical select * from q9b;
 \|
 ```
 
-Now `likeselect` comes first: classic also filters "green" at the start.
+Now `likeselect` comes first, and `lineitem` goes through one hash join instead of two.
+
+## 6. More data: 30 million rows
+
+`tx500` has the same data 500 times, with foreign keys.
 
 ```sql
+set schema tx500;
+select count(*) from lineitem;
 \t performance
+set sys.pipeline = false;
 select * from q9;
 select * from q9b;
+set sys.pipeline = true;
+select * from q9;
 \t none
 ```
 
-I run both a few times and compare `run`. With 100 times more data (TPC-H scale 1, 2 cores), classic went from 280 ms to 139 ms, and the pipeline took 157 ms. So the join order made the difference, not the hash join.
+I run each one a few times and compare `run`. On a cloud machine with 2 cores:
 
-## 6. gdb
+| | q9 | q9b |
+|---|---|---|
+| Classic | 1.6 s | 0.7 s |
+| Pipeline | 1.0 s | 1.1 s |
+
+The hash table sizes in the pipeline plan come from estimates:
+
+```sql
+\|grep oahash.new
+explain physical select * from q9;
+\|
+set schema sys;
+```
+
+The join expects 50,000 rows and gets 214,000, so the table has to grow. The last line is the `GROUP BY`: it expects 3.3 million groups and there are 173.
+
+## 7. gdb
 
 I leave the client with `\q` and stop the server with `Ctrl+C`. In terminal 1 I start it again inside `gdb`, with one thread so it is easier to follow:
 
@@ -132,6 +162,6 @@ continue
 
 To close: `Ctrl+C`, then `signal SIGTERM`, then `quit`.
 
-## 7. Close
+## 8. Close
 
 `\q` in terminal 2, then `Ctrl+C` in terminal 1.
