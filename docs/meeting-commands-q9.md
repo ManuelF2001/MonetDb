@@ -2,19 +2,24 @@
 
 ## 1. Start
 
-I start the server myself, in the background, and open the client in the same terminal.
+I use two terminals: one for the server, one for the queries.
+
+Terminal 1, the server:
 
 ```bash
 source ~/usar-dev.sh
 monetdbd stop ~/farms/teste
 DB=~/farms/teste/tpch
 KEY="monet_vault_key=$DB/.vaultkey"
-mserver5 --dbpath=$DB --set $KEY --pipeline > ~/mserver5.log 2>&1 &
+mserver5 --dbpath=$DB --set $KEY --pipeline
 ```
 
-I wait about 5 seconds.
+It is ready when it says `Listening for connection requests`.
+
+Terminal 2, the queries:
 
 ```bash
+source ~/usar-dev.sh
 mclient -d tpch
 ```
 
@@ -72,13 +77,7 @@ sudo apt install gdb
 bash ~/MonetDb/scripts/compilar-debug.sh
 ```
 
-I leave the client with `\q` and stop the server:
-
-```bash
-kill %1
-```
-
-I start it again inside `gdb`, with one thread so it is easier to follow:
+I leave the client with `\q` and stop the server with `Ctrl+C`. In terminal 1 I start it again inside `gdb`, with one thread so it is easier to follow:
 
 ```bash
 export PATH=~/monetdb-debug/bin:$PATH
@@ -92,14 +91,13 @@ break OAHASHbuild
 run
 ```
 
-In a second terminal I run q9. It stops inside the hash join:
+In terminal 2 I run q9. It stops inside the hash join:
 
 ```bash
-source ~/usar-dev.sh
 mclient -d tpch -s "select * from q9"
 ```
 
-Back in `gdb`:
+Back in terminal 1:
 
 ```text
 bt 3
@@ -122,8 +120,4 @@ To close: `Ctrl+C`, then `signal SIGTERM`, then `quit`.
 
 ## 6. Close
 
-If I did not use `gdb`, I leave with `\q` and stop the server:
-
-```bash
-kill %1
-```
+`\q` in terminal 2, then `Ctrl+C` in terminal 1.
