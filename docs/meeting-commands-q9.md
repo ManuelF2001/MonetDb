@@ -68,14 +68,7 @@ explain physical select * from q9;
 - `fhash`, four joins: array lookup with the foreign key.
 - `oahash`, one join: real hash join, `lineitem` with the filtered `partsupp`.
 
-## 5. gdb, only if they ask
-
-Before the meeting, only once:
-
-```bash
-sudo apt install gdb
-bash ~/MonetDb/scripts/compilar-debug.sh
-```
+## 5. gdb
 
 I leave the client with `\q` and stop the server with `Ctrl+C`. In terminal 1 I start it again inside `gdb`, with one thread so it is easier to follow:
 
