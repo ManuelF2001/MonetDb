@@ -25,6 +25,8 @@ Aparece `sql>`. Se disser que o `monetdbd` já está a correr, está tudo bem.
 
 Para acabar: `\q`, e depois `monetdbd stop ~/farms/teste`.
 
+Em alternativa, há a base criada diretamente com o `mserver5` (`scripts/criar-base-mserver5.sh`), com os mesmos dados. É a que usam as folhas das reuniões: ver a secção 1 de `docs/meeting-commands-q9.md`.
+
 ## 3. Que queries posso correr?
 
 **Qualquer uma.** `tpch` é só o nome da base de dados: podes escrever o SQL que quiseres. As 22 do TPC-H já estão guardadas:

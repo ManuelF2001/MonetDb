@@ -9,12 +9,10 @@ Terminal 1, the server:
 ```bash
 source ~/usar-dev.sh
 monetdbd stop ~/farms/teste
-DB=~/farms/teste/tpch
-KEY="monet_vault_key=$DB/.vaultkey"
-mserver5 --dbpath=$DB --set $KEY --pipeline
+mserver5 --dbpath=$HOME/farms/direta/tpch --pipeline
 ```
 
-It is ready when it says `Listening for connection requests`.
+It is ready when it says `Listening for connection requests`. If `monetdbd` was not running, the second line gives an error that I ignore.
 
 Terminal 2, the queries:
 
@@ -23,7 +21,7 @@ source ~/usar-dev.sh
 mclient -d tpch
 ```
 
-`--pipeline` makes the pipeline the default. The key is needed because I made this database with `monetdb create`.
+`--pipeline` makes the pipeline the default. I created this database directly with `mserver5`, so it needs no key.
 
 ## 2. The query
 
@@ -68,13 +66,36 @@ explain physical select * from q9;
 - `fhash`, four joins: array lookup with the foreign key.
 - `oahash`, one join: real hash join, `lineitem` with the filtered `partsupp`.
 
-## 5. gdb
+## 5. Same query, better order for classic
+
+`q9b` is q9 with the `WHERE` written another way: `supplier` and `part` are joined to `partsupp` instead of `lineitem`. The result is the same.
+
+```sql
+set sys.pipeline = false;
+\|grep -E "join|likeselect"
+explain physical select * from q9b;
+\|
+```
+
+Now `likeselect` comes first: classic also filters "green" at the start.
+
+```sql
+\t performance
+select * from q9;
+select * from q9b;
+\t none
+```
+
+I run both a few times and compare `run`. With 100 times more data (TPC-H scale 1, 2 cores), classic went from 280 ms to 139 ms, and the pipeline took 157 ms. So the join order made the difference, not the hash join.
+
+## 6. gdb
 
 I leave the client with `\q` and stop the server with `Ctrl+C`. In terminal 1 I start it again inside `gdb`, with one thread so it is easier to follow:
 
 ```bash
 export PATH=~/monetdb-debug/bin:$PATH
-gdb --args mserver5 --dbpath=$DB --set $KEY --pipeline --set gdk_nr_threads=1
+DB=$HOME/farms/direta/tpch
+gdb --args mserver5 --dbpath=$DB --pipeline --set gdk_nr_threads=1
 ```
 
 ```text
@@ -111,6 +132,6 @@ continue
 
 To close: `Ctrl+C`, then `signal SIGTERM`, then `quit`.
 
-## 6. Close
+## 7. Close
 
 `\q` in terminal 2, then `Ctrl+C` in terminal 1.

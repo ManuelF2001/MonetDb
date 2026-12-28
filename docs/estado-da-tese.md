@@ -11,11 +11,13 @@
 - No PC manuel2001: MonetDB compilado (commit `8e973f661d`), TPC-H e TPC-DS SF 1 corridos nos dois motores.
 - q9 analisada nos dois motores: `relatorios/q9-join-explained.pdf`, comandos em `docs/meeting-commands-q9.md`, planos em `resultados/q9/`.
 - `mserver5` direto, log `ALGO`, `gdb` e um só thread testados na nuvem com a versão `8e973f661d`; falta correr no manuel2001.
+- O Lucas cria as bases diretamente com o `mserver5`, por isso não usa a `monet_vault_key`. Base igual com `scripts/criar-base-mserver5.sh` (`~/farms/direta/tpch`).
 
 ## Pistas da q9
 1. A ordem dos joins muda: o clássico leva as 60 175 linhas por três joins e só filtra no fim; o pipeline filtra primeiro e fica com 3 223.
-2. A estimativa sai baixa (SF 1: 10 000 linhas para 42 656 reais) e três das quatro tabelas crescem de 32 768 para 131 072 posições. Na q12 saía alta.
-3. O join com `partsupp` usa `oahash` com três condições, embora a chave estrangeira já dê a linha. O `fhash` só é usado com uma condição (`rel_pphash.c:363`). Hipótese por testar: podia ser `fhash`.
+2. Com as condições escritas de outra forma (`q9b`), o clássico também filtra primeiro: em SF 1 passa de 280 para 139 ms, contra 157 ms do pipeline (2 núcleos). O ganho do pipeline na q9 vem da ordem dos joins, não do hash join.
+3. A estimativa sai baixa (SF 1: 10 000 linhas para 42 656 reais) e três das quatro tabelas crescem de 32 768 para 131 072 posições. Na q12 saía alta.
+4. O join com `partsupp` usa `oahash` com três condições, embora a chave estrangeira já dê a linha. O `fhash` só é usado com uma condição (`rel_pphash.c:363`). Hipótese por testar: podia ser `fhash`.
 
 ## Pistas da q12
 1. A hash table é dimensionada pela estimativa (406 202 linhas para 30 700 reais): cerca de 12 MB em vez de 1,5 MB. Num ensaio na nuvem, com o tamanho certo o `oahash.probe` gastou 34 a 55 % menos CPU.

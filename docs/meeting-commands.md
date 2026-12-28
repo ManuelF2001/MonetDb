@@ -4,11 +4,26 @@ I run the same query on both engines and compare how each one does the join.
 
 ## 1. Start
 
+I use two terminals.
+
+Terminal 1, the server:
+
 ```bash
 source ~/usar-dev.sh
-monetdbd start ~/farms/teste
+monetdbd stop ~/farms/teste
+mserver5 --dbpath=$HOME/farms/direta/tpch --pipeline
+```
+
+It is ready when it says `Listening for connection requests`. If `monetdbd` was not running, the second line gives an error that I ignore.
+
+Terminal 2, the queries:
+
+```bash
+source ~/usar-dev.sh
 mclient -d tpch
 ```
+
+To close: `\q` in terminal 2, then `Ctrl+C` in terminal 1.
 
 I use three versions of the data. The foreign key is `lineitem.l_orderkey` → `orders.o_orderkey`.
 

@@ -6,6 +6,7 @@ Material de trabalho da dissertação, partilhado entre os dois PCs.
 - **Verificação do relatório (ler antes de o citar):** [`docs/verificacao-q12.md`](docs/verificacao-q12.md)
 - **A tese explicada:** [`docs/contexto-tese.md`](docs/contexto-tese.md)
 - **Meeting cheat sheet (English):** [`docs/meeting-commands.md`](docs/meeting-commands.md)
+- **Criar a base da reunião:** `bash scripts/criar-base-mserver5.sh` (uma vez por PC)
 - **q9 explained (English):** [`relatorios/q9-join-explained.pdf`](relatorios/q9-join-explained.pdf), commands in [`docs/meeting-commands-q9.md`](docs/meeting-commands-q9.md)
 - **Comandos para correr as queries na interface:** [`docs/comandos-q12.md`](docs/comandos-q12.md)
 - **Instalar o MonetDB:** [`docs/instalar-monetdb.md`](docs/instalar-monetdb.md)
