@@ -13,7 +13,7 @@ li{margin:1mm 0}ul{padding-left:5mm;margin:2mm 0}</style>
 <li><strong>Classic</strong> carries all 60,175 <code>lineitem</code> rows through three joins and only filters the "green" parts in the last one.</li>
 <li><strong>Pipeline</strong> filters the green parts first. After the first probe only 3,223 rows are left.</li>
 <li>The pipeline uses array lookups (<code>fhash</code>) for four joins and a real hash table (<code>oahash</code>) for one.</li>
-<li>The <strong>plan</strong> decides the time. With the same query written another way, classic takes less than half the time and beats the pipeline.</li>
+<li>Classic sends all of <code>lineitem</code> through <strong>two</strong> real hash joins; the pipeline through <strong>one</strong>.</li>
 <li>With more data, that hash table starts <strong>too small</strong> and has to grow. In q12 it was too big.</li>
 </ul>
 
@@ -35,7 +35,7 @@ li{margin:1mm 0}ul{padding-left:5mm;margin:2mm 0}</style>
 <g font-weight="bold"><text x="0" y="16" style="font-weight:bold;font-size:14px">Classic</text><text x="350" y="16" style="font-weight:bold;font-size:14px">Pipeline</text></g>
 <rect x="0" y="30" width="310" height="44" rx="5" fill="#e9edf4"/><text x="10" y="48">supplier + nation</text><text x="10" y="65" style="font-size:11px;fill:#4a5565">foreign key</text><text x="300" y="57" text-anchor="end" style="font-weight:bold;font-size:14px">100</text><path d="M155.0 75v9m-4 -4l4 4l4 -4" stroke="#5b6777" fill="none" stroke-width="1.5"/><rect x="0" y="86" width="310" height="44" rx="5" fill="#f6d9b8"/><text x="10" y="104">+ lineitem</text><text x="10" y="121" style="font-size:11px;fill:#4a5565">hash join on supplier</text><text x="300" y="113" text-anchor="end" style="font-weight:bold;font-size:14px">60,175</text><path d="M155.0 131v9m-4 -4l4 4l4 -4" stroke="#5b6777" fill="none" stroke-width="1.5"/><rect x="0" y="142" width="310" height="44" rx="5" fill="#f6d9b8"/><text x="10" y="160">+ orders</text><text x="10" y="177" style="font-size:11px;fill:#4a5565">foreign key</text><text x="300" y="169" text-anchor="end" style="font-weight:bold;font-size:14px">60,175</text><path d="M155.0 187v9m-4 -4l4 4l4 -4" stroke="#5b6777" fill="none" stroke-width="1.5"/><rect x="0" y="198" width="310" height="44" rx="5" fill="#f6d9b8"/><text x="10" y="216">+ partsupp</text><text x="10" y="233" style="font-size:11px;fill:#4a5565">foreign key</text><text x="300" y="225" text-anchor="end" style="font-weight:bold;font-size:14px">60,175</text><path d="M155.0 243v9m-4 -4l4 4l4 -4" stroke="#5b6777" fill="none" stroke-width="1.5"/><rect x="0" y="254" width="310" height="44" rx="5" fill="#cfe6d4"/><text x="10" y="272">+ green parts (107)</text><text x="10" y="289" style="font-size:11px;fill:#4a5565">hash join on part</text><text x="300" y="281" text-anchor="end" style="font-weight:bold;font-size:14px">3,223</text><rect x="350" y="30" width="310" height="44" rx="5" fill="#cfe6d4"/><text x="360" y="48">green parts (107) + partsupp</text><text x="360" y="65" style="font-size:11px;fill:#4a5565">fhash: array lookup</text><text x="650" y="57" text-anchor="end" style="font-weight:bold;font-size:14px">428</text><path d="M505.0 75v9m-4 -4l4 4l4 -4" stroke="#5b6777" fill="none" stroke-width="1.5"/><rect x="350" y="86" width="310" height="44" rx="5" fill="#cfe6d4"/><text x="360" y="104">+ supplier + nation</text><text x="360" y="121" style="font-size:11px;fill:#4a5565">fhash: array lookup</text><text x="650" y="113" text-anchor="end" style="font-weight:bold;font-size:14px">428</text><path d="M505.0 131v9m-4 -4l4 4l4 -4" stroke="#5b6777" fill="none" stroke-width="1.5"/><rect x="350" y="142" width="310" height="44" rx="5" fill="#cfe6d4"/><text x="360" y="160">build the hash table</text><text x="360" y="177" style="font-size:11px;fill:#4a5565">oahash, four linked tables</text><text x="650" y="169" text-anchor="end" style="font-weight:bold;font-size:14px">428</text><path d="M505.0 187v9m-4 -4l4 4l4 -4" stroke="#5b6777" fill="none" stroke-width="1.5"/><rect x="350" y="198" width="310" height="44" rx="5" fill="#cfe6d4"/><text x="360" y="216">+ lineitem (60,175 rows read)</text><text x="360" y="233" style="font-size:11px;fill:#4a5565">oahash: real hash join</text><text x="650" y="225" text-anchor="end" style="font-weight:bold;font-size:14px">3,223</text><path d="M505.0 243v9m-4 -4l4 4l4 -4" stroke="#5b6777" fill="none" stroke-width="1.5"/><rect x="350" y="254" width="310" height="44" rx="5" fill="#cfe6d4"/><text x="360" y="272">+ orders</text><text x="360" y="289" style="font-size:11px;fill:#4a5565">fhash: array lookup</text><text x="650" y="281" text-anchor="end" style="font-weight:bold;font-size:14px">3,223</text>
 </svg></figure>
-<p>The two engines use different code to choose the order: <code>order_joins</code> for classic and <code>order_joins_bushy</code> for the pipeline, both in <code>sql/server/rel_optimize_join.c</code>. "Bushy" means it may prepare a group of small tables first and join the big one afterwards, which is what happens here. Section 6 shows that classic can also filter first, if the query is written another way.</p>
+<p>The two engines use different code to choose the order: <code>order_joins</code> for classic and <code>order_joins_bushy</code> for the pipeline, both in <code>sql/server/rel_optimize_join.c</code>. "Bushy" means it may prepare a group of small tables first and join the big one afterwards, which is what happens here.</p>
 
 <h2>3. Classic: five <code>algebra.join</code></h2>
 <p>The plan does not say which algorithm each one uses. <code>trace</code> shows the choice made while running:</p>
@@ -62,7 +62,7 @@ li{margin:1mm 0}ul{padding-left:5mm;margin:2mm 0}</style>
 <tr><td><code>oahash.expand</code>, <code>oahash.explode</code></td><td>write one row per match</td></tr></table>
 <p>The other two <code>oahash.new</code> in the plan (<code>str</code> and <code>int</code>) are for the <code>GROUP BY</code> of country and year, not for a join.</p>
 <h3>An open question</h3>
-<p>The second condition alone is enough: <code>lineitem</code> has a foreign key to <code>partsupp</code>, and it already gives the exact row. The other two conditions remove nothing. But the code only uses <code>fhash</code> when there is <strong>exactly one</strong> condition (<code>rel_pphash.c</code>, line 363), so q9 gets the heavier <code>oahash</code>. Could this join be an <code>fhash</code> too? This is my reading of the code; I have not changed it. I did try writing the query another way (section 6), and the pipeline still uses three conditions and <code>oahash</code>.</p>
+<p>The second condition alone is enough: <code>lineitem</code> has a foreign key to <code>partsupp</code>, and it already gives the exact row. The other two conditions remove nothing. But the code only uses <code>fhash</code> when there is <strong>exactly one</strong> condition (<code>rel_pphash.c</code>, line 363), so q9 gets the heavier <code>oahash</code>. Could this join be an <code>fhash</code> too? This is my reading of the code; I have not tried changing it.</p>
 
 <h2>5. The size of the hash table</h2>
 <p>The plan sets the starting size from an estimate. In this test the tables are so small that they get the minimum, 8,192 slots, and that is enough. With real TPC-H data at scale 1 (6 million <code>lineitem</code> rows) it is not:</p>
@@ -72,30 +72,15 @@ li{margin:1mm 0}ul{padding-left:5mm;margin:2mm 0}</style>
 <tr><td>Starting size</td><td class="n">32,768 slots</td></tr>
 <tr><td>Size after growing (seen in <code>gdb</code>)</td><td class="n">131,072 slots</td></tr></table>
 <p>The table grows four times bigger when it is about 70% full (<code>ht_rehash</code> in <code>pp_hash.c</code>). Three of the four tables reached that point. The estimate is low because the plan assumes that "green" keeps 1% of the parts, and it really keeps about 5%.</p>
-<p>With 30 million rows (section 6) it is the same: 50,000 rows estimated, 214,000 real. The table for the <code>GROUP BY</code> is wrong the other way: it is prepared for 3.3 million groups, about 16.8 million slots, and there are only 173.</p>
+<p>With 30 million rows (schema <code>tx500</code>, the test data 500 times) it is the same: 50,000 rows estimated, 214,000 real. The table for the <code>GROUP BY</code> is wrong the other way: it is prepared for 3.3 million groups, about 16.8 million slots, and there are only 173.</p>
 <p><strong>For the thesis:</strong> in q12 the estimate was about 13 times too high; in q9 it is about 4 times too low. That is a good argument for choosing the size and the strategy at run time.</p>
 
-<h2>6. The plan decides the time</h2>
-<p><code>q9b</code> is q9 with two conditions written another way:</p>
-<table><tr><th>q9</th><th>q9b</th></tr>
-<tr><td><code>s_suppkey = l_suppkey</code></td><td><code>s_suppkey = ps_suppkey</code></td></tr>
-<tr><td><code>p_partkey = l_partkey</code></td><td><code>p_partkey = ps_partkey</code></td></tr></table>
-<p>The result cannot change, because q9 already says that <code>ps_suppkey = l_suppkey</code> and <code>ps_partkey = l_partkey</code>. But classic only follows the links that are written, so it finds another plan.</p>
-<p>I tested with the same data 500 times larger, 30 million <code>lineitem</code> rows (schema <code>tx500</code>):</p>
-<table><tr><th>30 million rows, warm, 9 runs each</th><th class="n">Middle value</th><th class="n">Range</th></tr>
-<tr><td>Classic, q9</td><td class="n">1.59 s</td><td class="n">1.39 to 2.21 s</td></tr>
-<tr><td>Classic, <strong>q9b</strong></td><td class="n"><strong>0.71 s</strong></td><td class="n">0.67 to 0.75 s</td></tr>
-<tr><td>Pipeline, q9</td><td class="n">1.05 s</td><td class="n">0.98 to 1.10 s</td></tr>
-<tr><td>Pipeline, q9b</td><td class="n">1.06 s</td><td class="n">0.98 to 1.30 s</td></tr></table>
-<h3>Why it is faster</h3>
-<p>In q9, classic sends all 30 million rows through <strong>two real hash joins</strong>, one with <code>supplier</code> and one with the green parts. In q9b only one is left. I also tested each change alone:</p>
-<table><tr><th>Classic, 30 million rows</th><th>Real hash joins over all of <code>lineitem</code></th><th class="n">Time</th></tr>
-<tr><td>q9</td><td>supplier and part</td><td class="n">1.5 to 1.8 s</td></tr>
-<tr><td>Only the supplier change</td><td>part; supplier uses the foreign key</td><td class="n">about 0.75 s</td></tr>
-<tr><td>Only the part change</td><td>green <code>partsupp</code>; filters first</td><td class="n">about 0.7 s</td></tr>
-<tr><td>Same conditions, other order in the text</td><td>supplier and part</td><td class="n">1.7 to 1.8 s</td></tr></table>
-<p>The pipeline already did only one hash join over <code>lineitem</code> in q9, so it does not change. In this test it beats classic in q9 because of its plan, not because its hash join is faster.</p>
-<p>All times are from a cloud machine with 2 cores, not my PC. With more cores the comparison may change.</p>
+<h2>6. Why the plans cost different work</h2>
+<p>What costs most is sending all of <code>lineitem</code> through a real hash join, because every row has to be looked up in a hash table.</p>
+<table><tr><th></th><th>Classic</th><th>Pipeline</th></tr>
+<tr><td>Real hash joins over all of <code>lineitem</code></td><td>2 (supplier and part)</td><td>1 (filtered <code>partsupp</code>)</td></tr>
+<tr><td>Rows after joining <code>lineitem</code></td><td>60,175</td><td>3,223</td></tr></table>
+<p>So the pipeline has less work to do in q9, before looking at how fast each hash join is.</p>
 
 <h2>7. Tools to look deeper</h2>
 <h3><code>mserver5 --dbpath=... --pipeline</code></h3>
@@ -129,7 +114,7 @@ li{margin:1mm 0}ul{padding-left:5mm;margin:2mm 0}</style>
 
 <h2>8. Common questions</h2>
 <p><strong>Why does the pipeline build on <code>partsupp</code> and not on <code>lineitem</code>?</strong><br>Because after the green filter it is the small side: 428 rows against 60,175.</p>
-<p><strong>Is the pipeline faster because of the hash join?</strong><br>Not in my test. Its plan does one hash join over <code>lineitem</code> and classic does two. When classic also does only one (<code>q9b</code>), it is faster than the pipeline.</p>
+<p><strong>Is the pipeline faster because of the hash join?</strong><br>I cannot say that. Its plan also does one hash join over <code>lineitem</code> where classic does two, so the two plans do not have the same work.</p>
 <p><strong>Why does classic have more joins with bigger data?</strong><br>Mitosis splits <code>lineitem</code> into pieces. With 2 pieces, at scale 1, the plan has 9 joins: 1 plus 4 for each piece.</p>
 <p><strong>Does the pipeline split the join by key?</strong><br>No. All workers write to one shared table.</p>
 </html>
