@@ -100,12 +100,7 @@ select * from q9;
 \t none
 ```
 
-I run each one a few times and compare `run`. On a cloud machine with 2 cores:
-
-| | q9 | q9b |
-|---|---|---|
-| Classic | 1.6 s | 0.7 s |
-| Pipeline | 1.0 s | 1.1 s |
+I run each one a few times and compare `run`.
 
 The hash table sizes in the pipeline plan come from estimates:
 
